@@ -1,0 +1,38 @@
+{
+  "name": "@local/obsidian-note-standard-editor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "在 DSH 设置页中直接编辑 obsidian-note-standard 技能的四份笔记规范文件（SKILL.md / 笔记模板 / 归档速查 / check-note.ps1），并保存回本机技能目录。",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "skill/**"
+  ],
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.0-rc.2 <0.3.0-0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "title": "笔记规范编辑器",
+    "description": "在设置页直接编辑 obsidian-note-standard 技能的四份规范文件，并保存回本机技能目录。"
+  },
+  "nav": "笔记规范",
+  "load": "读取中…",
+  "loadError": "读取失败",
+  "save": "保存",
+  "saving": "保存中…",
+  "saved": "已保存",
+  "saveFailed": "保存失败",
+  "unsaved": "有未保存的修改",
+  "reload": "重新读取",
+  "file": "文件",
+  "bomHint": "（保存时自动补 BOM）"
+}

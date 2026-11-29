@@ -1,0 +1,3 @@
+- insert:
+    - id: obsidian-note-standard-editor
+      name: '@local/obsidian-note-standard-editor'
