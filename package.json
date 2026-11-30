@@ -1,6 +1,6 @@
 {
   "name": "@local/obsidian-note-standard-editor",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "private": true,
   "description": "在 DSH 设置页中直接编辑 obsidian-note-standard 技能的四份笔记规范文件（SKILL.md / 笔记模板 / 归档速查 / check-note.ps1），并保存回本机技能目录。",
   "type": "module",
@@ -19,7 +19,7 @@
     "skill/**"
   ],
   "engines": {
-    "node": ">=24.9.0",
+    "node": ">=22.0.0",
     "dsh": ">=0.2.0-rc.2 <0.3.0-0"
   },
   "dsh": {
@@ -34,5 +34,8 @@
         "@deepseek-ai/dsh-client-locale"
       ]
     }
+  },
+  "scripts": {
+    "test": "node tests/run.mjs"
   }
 }

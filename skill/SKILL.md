@@ -1,6 +1,6 @@
 ---
 name: obsidian-note-standard
-description: obsidianDSH 库（E:\obsidian\A_vault）的笔记规范：写作、分类归档、frontmatter、wikilink、编码卫生与交付前校验。当用户要求“按我的笔记规范写”“记一篇笔记”“写进 Obsidian”“这篇该放哪”“整理一下库”“补 frontmatter / 修断链 / 查编码”“交付前校验 / 交付前自检”“跑 check-note.ps1 / 全库巡检 / 看退出码”“批量迁移 / 整理旧笔记”“评估要不要新开分类”时使用；也用于把对话结论沉淀成一篇可长期复用的笔记。
+description: obsidian 笔记库（vault 根由 `$env:OBSIDIAN_VAULT` 指定，示例 `E:/obsidian/A_vault`）的笔记规范：写作、分类归档、frontmatter、wikilink、编码卫生与交付前校验。当用户要求“按我的笔记规范写”“记一篇笔记”“写进 Obsidian”“这篇该放哪”“整理一下库”“补 frontmatter / 修断链 / 查编码”“交付前校验 / 交付前自检”“跑 check-note.ps1 / 全库巡检 / 看退出码”“批量迁移 / 整理旧笔记”“评估要不要新开分类”时使用；也用于把对话结论沉淀成一篇可长期复用的笔记。
 whenToUse: 用户要在 Obsidian 里新增、改写、归类或校验笔记，或提到“笔记规范 / 归档纪律 / 补 frontmatter / 断链 / 编码 / 交付前自检 / 全库巡检 / check-note.ps1 / 退出码 / 批量迁移旧笔记 / 新分类评估”。
 ---
 
@@ -29,7 +29,7 @@ whenToUse: 用户要在 Obsidian 里新增、改写、归类或校验笔记，�
 
 ## 本 skill 内置文件
 
-本 skill 由四个文件组成（均在 `C:\Users\J\.dsh\skills\obsidian-note-standard\` 下），缺一不可：
+本 skill 由四个文件组成（均在 `$env:DSH_HOME/skills/obsidian-note-standard/` 下，默认即 `C:/Users/<你>/.dsh/skills/obsidian-note-standard/`），缺一不可：
 
 | 文件 | 是什么 | 什么时候用 |
 |---|---|---|
@@ -44,11 +44,11 @@ whenToUse: 用户要在 Obsidian 里新增、改写、归类或校验笔记，�
 
 | 项 | 值 |
 |---|---|
-| vault 根 | `E:\obsidian\A_vault` |
-| 程序安装目录（**不是**库） | `D:\Obsidian`（有 `Obsidian.exe`），任何笔记都不许写进去 |
-| 分类规则真源 | `E:\obsidian\A_vault\分类说明.md`（2026-11-24 按 A_vault 真实目录重写） |
-| 工程代码 | 库内独立工程目录（如 `dsh-projects\<工程名>\`），当前 A_vault 未设；无论放哪都不进笔记 |
-| 临时排查物 | 临时目录（如 `_scratch\`），用完即删；当前 A_vault 未设 |
+| vault 根 | `$env:OBSIDIAN_VAULT`（示例：`E:\obsidian\A_vault`）—— 以本机实际设置为准 |
+| 程序安装目录（**不是**库） | `D:\Obsidian`（示例路径；有 `Obsidian.exe` 的那一层），任何笔记都不许写进去 |
+| 分类规则真源 | `<vault 根>/分类说明.md`（示例：`E:/obsidian/A_vault/分类说明.md`；2026-11-24 按 A_vault 真实目录重写） |
+| 工程代码 | 库内独立工程目录（如 `dsh-projects/<工程名>/`），当前 A_vault 未设；无论放哪都不进笔记 |
+| 临时排查物 | 临时目录（如 `_scratch/`），用完即删；当前 A_vault 未设 |
 | 根目录允许出现的文件 | 目录、`.gitignore`、`.gitattributes`、`分类说明.md`，其余一律算违规 |
 
 ## 1. 先分类，后落盘（不许先写再搬）
@@ -256,7 +256,7 @@ source: <来源说明>
 | 往「分类登记表」表格**后面**追加行 | 脱离表格，渲染成普通文本 | 插回表格体内（2026-11-12 已修好 `20-技术基础` 那行） |
 | 表格里写 `[[X\|Y]]` | 死链 | 改 `[[X|Y]]`，竖线用 `&#124;` |
 | 把工程写进 `项目/` | 代码进 git，同步爆炸 | 工程进库内独立工程目录（当前 A_vault 未设） |
-| 在 `D:\Obsidian` 里建 md | 那是程序目录，随时被升级覆盖 | 一律写 `E:\obsidian\A_vault` |
+| 在 `D:\Obsidian`（程序目录示例路径）里建 md | 那是程序目录，随时被升级覆盖 | 一律写 `$env:OBSIDIAN_VAULT`（示例 `E:\obsidian\A_vault`） |
 | `.ps1` 存成无 BOM | Windows PowerShell 5.1 报假语法错 | 存 UTF-8 带 BOM |
 | 分类真源与 skill 目录表脱节 | 按旧库目录归档，新库装不下 | 真源改了就按第「规范维护」节同步本文件并升版本 |
 

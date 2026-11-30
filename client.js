@@ -7,6 +7,12 @@ window.__ModuleLoader__.load({
 
     const NS = 'obsidian-note-standard-editor'
 
+    // 双源说明（有意保留，不是遗漏）：
+    //   · 这里是「运行时 UI 字典」，必须由本文件通过 ctx.locale.register(NS, { zh }) 主动注册，
+    //     DSH 的 locale 服务不会自动把包内 locale/*.json 塞进运行时字典表。
+    //   · locale/zh.json 是「静态元数据」，供 Plugin Manager / Settings 在不激活插件的情况下
+    //     读取 meta.title / meta.description（插件列表里的名字与简介）。
+    // 两者用途不同、加载时机不同，因此同名键重复是设计使然；改文案时两处都要同步。
     const zh = {
       'nav': '笔记规范',
       'load': '读取中…',

@@ -15,7 +15,7 @@
   退出码 = 计入的错误条数（0 通过）。
 
 .PARAMETER VaultPath
-  库根目录，默认 $env:OBSIDIAN_VAULT，否则 E:\obsidian\A_vault。
+  库根目录，默认 $env:OBSIDIAN_VAULT；未设置时用示例值 E:\obsidian\A_vault（仅作兜底，建议显式传 -VaultPath 或设环境变量）。
 
 .PARAMETER Note
   只校验指定的单篇笔记（相对库根或绝对路径）。用于交付前自检，隐含 -Strict。
@@ -76,16 +76,26 @@ Say "== 校验 $root"
 
 # ---------- 收集 ----------
 $skipDirs = @('.git', '.obsidian', 'node_modules', '.trash', 'release', 'dist', 'build') + $ExemptDirs
-$allFiles = Get-ChildItem -LiteralPath $root -Recurse -File -Force | Where-Object {
-    $parts = ((& $relOf $_.FullName) -split '[\\/]')
-    foreach ($p in $parts) {
-        if ($skipDirs -contains $p) { return $false }
-        # 隐藏目录（.agents / .claude / .dsh / .claudian ...）与内嵌代码工程不是笔记库本体
-        if ($p.StartsWith('.')) { return $false }
-        # 名字含「工作区 / 工作台」的是嵌在库里的项目工程，里面的 md 是代码文档，按 [[短名]] 会大量重名
-        if ($p -like '*工作区*' -or $p -like '*工作台*') { return $false }
+# $ErrorActionPreference='Stop' 下，任何一个无权限子目录都会让 Get-ChildItem 直接终止整个巡检。
+# 这里兜住：失败时明确输出 FAIL 与原因并退出 1，而不是抛一堆红色堆栈。
+try {
+    $allFiles = Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction Stop | Where-Object {
+        $parts = ((& $relOf $_.FullName) -split '[\\/]')
+        foreach ($p in $parts) {
+            if ($skipDirs -contains $p) { return $false }
+            # 隐藏目录（.agents / .claude / .dsh / .claudian ...）与内嵌代码工程不是笔记库本体
+            if ($p.StartsWith('.')) { return $false }
+            # 名字含「工作区 / 工作台」的是嵌在库里的项目工程，里面的 md 是代码文档，按 [[短名]] 会大量重名
+            if ($p -like '*工作区*' -or $p -like '*工作台*') { return $false }
+        }
+        $true
     }
-    $true
+}
+catch {
+    Write-Host "FAIL 遍历库目录失败: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "     库路径: $root" -ForegroundColor Red
+    Write-Host "     常见原因: 某个子目录没有读取权限（ACL / 被占用 / 符号链接指向不可达位置）" -ForegroundColor Red
+    exit 1
 }
 $allNotes = @($allFiles | Where-Object { $_.Extension -eq '.md' })
 
@@ -130,7 +140,9 @@ function Get-Frontmatter ([string]$text) {
                     [void]$buf.Add($Matches[1].Trim()); $j++
                 }
                 $i = $j - 1
-                if ($buf.Count -gt 0) { $v = ($buf -join ', ') }
+                # 块状列表包回方括号，让下游的 inline 数组判断（^\[.*\]$）不再误报；
+                # aliases 的 Trim('[',']') 对此仍然兼容。
+                if ($buf.Count -gt 0) { $v = '[' + ($buf -join ', ') + ']' }
             }
             $fm[$k] = $v
         }
@@ -213,8 +225,13 @@ foreach ($n in $notes) {
     }
 
     # 3) frontmatter
+    #    分类说明.md 是根目录白名单文件（索引类），规范未要求它带 frontmatter，跳过检查。
     $fm = $fms[$n.FullName]
-    if ($fm -eq 'UNCLOSED') {
+    $isClassificationDoc = ($relPath -eq '分类说明.md')
+    if ($isClassificationDoc) {
+        # 索引类根文件不参与 frontmatter 检查
+    }
+    elseif ($fm -eq 'UNCLOSED') {
         Add-Err "$relPath : frontmatter 有起始 --- 但没有闭合 ---"
     }
     elseif ($null -eq $fm) {
@@ -236,16 +253,25 @@ foreach ($n in $notes) {
         }
     }
 
-    # 4) `[[X\|Y]]`
+    # 4) `[[X\|Y]]` —— 死链写法（硬错误）
+    #    修完必须把这些匹配串从扫描文本里剔掉，否则下面的 wikilink 解析会把
+    #    `[[X\]]` 当成一条正常链接再报一次「找不到」，同一处死链重复计数。
+    $cleanLines = New-Object string[] $scanLines.Count
     for ($i = 0; $i -lt $scanLines.Count; $i++) {
-        foreach ($m in $badLink.Matches($scanLines[$i])) {
-            Add-Err "$relPath`:$($i+1) : 死链写法 $($m.Value)（表格转义残留）→ 改 [[X|Y]]"
+        $line = $scanLines[$i]
+        $ms = $badLink.Matches($line)
+        if ($ms.Count -gt 0) {
+            foreach ($m in $ms) {
+                Add-Err "$relPath`:$($i+1) : 死链写法 $($m.Value)（表格转义残留）→ 改 [[X|Y]]"
+            }
+            $line = $badLink.Replace($line, '')
         }
+        $cleanLines[$i] = $line
     }
 
     # 5) wikilink 可解析性
-    for ($i = 0; $i -lt $scanLines.Count; $i++) {
-        foreach ($m in $linkRe.Matches($scanLines[$i])) {
+    for ($i = 0; $i -lt $cleanLines.Count; $i++) {
+        foreach ($m in $linkRe.Matches($cleanLines[$i])) {
             $tgt = $m.Groups[1].Value.Trim()
             if ($tgt -eq '') { continue }
             $base = if ($tgt -match '\.md$') { $tgt.Substring(0, $tgt.Length - 3) } else { $tgt }
@@ -256,7 +282,7 @@ foreach ($n in $notes) {
         }
     }
 
-    # 9) up / supersedes / superseded-by 成对性（软警告）
+    # 6) up / supersedes / superseded-by 成对性（软警告）
     $myName = [System.IO.Path]::GetFileNameWithoutExtension($n.Name)
     if ($fm -is [hashtable]) {
         # 子笔记 up: "[[总览]]" → 总览页正文应列出本笔记（回链）
@@ -297,7 +323,7 @@ foreach ($n in $notes) {
 
 # ---------- 全库级检查 ----------
 if (-not $Note) {
-    # 6) 根目录只允许：目录、.gitignore、.gitattributes、分类说明.md
+    # 7) 根目录只允许：目录、.gitignore、.gitattributes、分类说明.md
     $allowedRoot = @('.gitignore', '.gitattributes', '分类说明.md')
     foreach ($f in (Get-ChildItem -LiteralPath $root -File -Force)) {
         if ($allowedRoot -notcontains $f.Name) {
@@ -305,7 +331,7 @@ if (-not $Note) {
         }
     }
 
-    # 7) 同名笔记（wikilink 短名会歧义）
+    # 8) 同名笔记（wikilink 短名会歧义）
     $dup = $allNotes | Where-Object { $_.Name -notmatch '^\.' } |
         Group-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) } |
         Where-Object { $_.Count -gt 1 }
@@ -314,7 +340,7 @@ if (-not $Note) {
         Add-Err "笔记名重复 '$($g.Name)'：$paths （[[短名]] 只能跳到其中一个）"
     }
 
-    # 10) 索引页登记项：目标须存在且回链到索引（软警告）
+    # 9) 索引页登记项：目标须存在且回链到索引（软警告）
     #   只检查形如 "- [[笔记]] —— 说明" 的真实登记行，不检查页内其它 wikilink（避免姊妹索引等误报）
     $indexNotes = $allNotes | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) -like '*索引' }
     foreach ($idx in $indexNotes) {
@@ -338,7 +364,7 @@ if (-not $Note) {
     }
 }
 
-# 8) 分类说明.md：登记表里脱表格的孤行（库级问题，单篇模式不拦交付）
+# 10) 分类说明.md：登记表里脱表格的孤行（库级问题，单篇模式不拦交付）
 $ct = Join-Path $root '分类说明.md'
 if ((-not $Note) -and (Test-Path -LiteralPath $ct)) {
     $ctLines = (Get-ScanText (& $read $ct)) -split "`r?`n"
@@ -351,8 +377,9 @@ if ((-not $Note) -and (Test-Path -LiteralPath $ct)) {
         if ($inFence) { continue }
         if ($sepLine.IsMatch($cur)) { continue }
         if (-not $tableLine.IsMatch($cur)) { continue }
+        # 只看紧邻的上一行：空行就是表格的终止边界，不能跨空行续接，
+        # 否则表格后隔一个空行的孤行会被误判成表格延续而漏报。
         $prev = $i - 1
-        while ($prev -ge 0 -and $ctLines[$prev].Trim() -eq '') { $prev-- }
         if ($prev -ge 0 -and ($tableLine.IsMatch($ctLines[$prev]) -or $sepLine.IsMatch($ctLines[$prev]))) { continue }
         $nextIsSep = ($i + 1 -lt $ctLines.Count) -and $sepLine.IsMatch($ctLines[$i + 1])
         if ($nextIsSep) { continue }   # 表格表头，合法
